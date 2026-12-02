@@ -247,6 +247,17 @@ bin\start_http.bat
 哪些目录不必拷贝、内网离线怎么做，见仓库 `README.md` 的「部署到其他设备」小节。
 开机自启见仓库 `bin\install_scheduled_task.bat`（**换机器或换目录后必须重跑**，任务里是绝对路径）。
 
+## 自启与看护（调用方需要知道的）
+
+- 任务计划 `\PP-OCRv6\PP-OCRv6_HTTP`：登录时触发，之后每 5 分钟跑一次 `bin\run_watchdog.vbs`
+  → `bin\ensure_running.bat 90`。服务健康则空转，进程不在则拉起来并最多等 90 秒。
+- 调用方也可以直接调 `bin\ensure_running.bat [等待秒数]`：幂等，退出码 0 = 服务可用
+  （原本就在跑或刚拉起），1 = 拉起后仍不可达，2 = 配置/参数错误。**已在运行的服务不会被重启。**
+- 看护日志：`logs\watchdog.log`（1MB 轮转一份 `.1`）。
+- 因此调用方不能假设「服务永远在线」：两次看护之间最长约 5 分钟的空窗，批次开始前仍应自行
+  探活一次（推荐 `GET /health`，超时 3 秒），不可达时调用上面的 `ensure_running.bat` 自愈，
+  仍不可达再决定跳过本批而不是把业务文件当失败搬走。
+
 ## 交互式文档（FastAPI 内置）
 
 - `GET /docs` — Swagger UI（可直接试调）

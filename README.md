@@ -36,7 +36,9 @@
 │   ├── start_http.bat        # ③ 一键运行: 无窗口启动 HTTP 服务 (读 config.json)
 │   ├── stop_service.bat      # 按端口停止服务进程
 │   ├── run_hidden.vbs        # 隐藏(无窗口)启动器
-│   └── install_scheduled_task.bat  # 注册/卸载任务计划自启
+│   ├── ensure_running.bat/.py      # 幂等启动/看护 (健康就不动, 挂了拉起来)
+│   ├── run_watchdog.vbs      # 看护入口(无窗口跑 ensure_running)
+│   └── install_scheduled_task.bat  # 注册/卸载"登录自启 + 每 5 分钟看护"任务
 └── tests/                    # 单元测试 + 真实模型冒烟 (@integration)
 ```
 
@@ -219,7 +221,7 @@ HTTP 服务把推理放进**子进程**，父进程只跑 fastapi/uvicorn（实�
 
 适合「长期空闲、偶尔批量」的场景；首次请求冷启动实测 2.4s（开发机，目标机按单核性能更慢）。
 
-## 开机自启（任务计划程序，无需管理员）
+## 自启与看护（任务计划程序，无需管理员）
 
 `bin\` 下的运维脚本：
 
@@ -227,17 +229,27 @@ HTTP 服务把推理放进**子进程**，父进程只跑 fastapi/uvicorn（实�
 | --- | --- |
 | `bin\deploy_env.bat` | 一键部署环境（uv + CPython 3.11 + 依赖 + 自检） |
 | `bin\selftest_ocr.bat` | 一键自检：依赖 / 模型 / 真实识别 / HTTP 端到端 |
-| `bin\install_scheduled_task.bat` | 注册「登录时自启」任务（`\PP-OCRv6\PP-OCRv6_HTTP`）；`--remove` 卸载 |
+| `bin\ensure_running.bat` / `bin\ensure_running.py` | **幂等启动**：服务健康就什么都不做，不在跑就拉起并等就绪；退出码 0/1/2 |
+| `bin\run_watchdog.vbs` | 看护入口（无窗口跑 `ensure_running.bat 90`），任务计划每 5 分钟调一次 |
+| `bin\install_scheduled_task.bat` | 注册「登录时自启 + 每 5 分钟看护」任务（`\PP-OCRv6\PP-OCRv6_HTTP`）；`--remove` 卸载 |
 | `bin\start_http.bat` | 无窗口启动 HTTP 服务（读 config.json） |
 | `bin\stop_service.bat` | 按端口停止服务进程（默认 18010） |
 
 ```bash
-bin\install_scheduled_task.bat        # 注册(登录时启动, 无窗口, 无需管理员)
+bin\install_scheduled_task.bat            # 注册(登录自启 + 每 5 分钟看护, 无需管理员) 并立即跑一次
 bin\install_scheduled_task.bat --remove   # 卸载
+bin\ensure_running.bat 90                 # 手动确认/拉起（幂等，可随时跑）
 bin\stop_service.bat / bin\start_http.bat # 手动停止/启动
 ```
 
+看护语义：`ensure_running.py` 先 `GET /health`（200 且 `ok:true` 才算可用），可用即返回；
+不可达时用 `bin\run_hidden.vbs` 拉起，再每秒探测一次直到就绪或超时（默认 90 秒）。
+**已在运行的服务不会被重复启动**，所以每 5 分钟调用也不会顶掉正在处理的请求。
+进程崩溃、被手动关闭、开机后没登录时，最多 5 分钟内自愈；反过来说，最长 5 分钟的空窗需要调用方
+（例如发票程序）自己做批次前探活兜底。
+
 日志：`logs\ocr_service.log`（按大小轮转），记录启动、推理子进程启停、每次识别结果与错误；
+`logs\watchdog.log` 记录每次看护动作（已在运行 / 拉起 / 超时失败），1MB 轮转一份 `.1`；
 客户端在 `/ocr` 处理中断开连接时额外记一条 warning（见「keep-alive 连接超时」）。
 
 ## 部署到其他设备
@@ -263,9 +275,9 @@ bin\stop_service.bat / bin\start_http.bat # 手动停止/启动
 bin\deploy_env.bat
 # 3) 一键自检 (首次会下载模型 ~146MB)
 bin\selftest_ocr.bat
-# 4) 一键运行 + 开机自启
-bin\start_http.bat
+# 4) 一键运行 + 登录自启/每 5 分钟看护 (install 会立即跑一次看护)
 bin\install_scheduled_task.bat
+#    只想手动起一次、不装任务: bin\ensure_running.bat 90
 ```
 
 > 换机器或换目录后**必须重跑** `install_scheduled_task.bat`：任务计划里写的是绝对路径。
