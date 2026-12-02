@@ -38,7 +38,8 @@
 │   ├── run_hidden.vbs        # 隐藏(无窗口)启动器
 │   ├── ensure_running.bat/.py      # 幂等启动/看护 (健康就不动, 挂了拉起来)
 │   ├── run_watchdog.vbs      # 看护入口(无窗口跑 ensure_running)
-│   └── install_scheduled_task.bat  # 注册/卸载"登录自启 + 每 5 分钟看护"任务
+│   ├── install_scheduled_task.bat  # 薄封装: 只负责调下面的 .ps1
+│   └── install_scheduled_task.ps1  # 注册/卸载"登录自启 + 每 5 分钟看护"任务
 └── tests/                    # 单元测试 + 真实模型冒烟 (@integration)
 ```
 
@@ -232,6 +233,7 @@ HTTP 服务把推理放进**子进程**，父进程只跑 fastapi/uvicorn（实�
 | `bin\ensure_running.bat` / `bin\ensure_running.py` | **幂等启动**：服务健康就什么都不做，不在跑就拉起并等就绪；退出码 0/1/2 |
 | `bin\run_watchdog.vbs` | 看护入口（无窗口跑 `ensure_running.bat 90`），任务计划每 5 分钟调一次 |
 | `bin\install_scheduled_task.bat` | 注册「登录时自启 + 每 5 分钟看护」任务（`\PP-OCRv6\PP-OCRv6_HTTP`）；`--remove` 卸载 |
+| `bin\install_scheduled_task.ps1` | 上面 bat 的实际实现；注册/卸载逻辑与引号都在这里，避免 cmd 解析问题 |
 | `bin\start_http.bat` | 无窗口启动 HTTP 服务（读 config.json） |
 | `bin\stop_service.bat` | 按端口停止服务进程（默认 18010） |
 
