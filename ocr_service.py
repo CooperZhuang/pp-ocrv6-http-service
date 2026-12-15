@@ -32,9 +32,18 @@ import tempfile
 import threading
 import time
 from datetime import UTC, datetime
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
+
+from runtime_logging import (
+    DEFAULT_BACKUP_COUNT,
+    ArchivingTimedRotatingFileHandler,
+    archive_excess_rotations,
+    archive_legacy_log_files,
+    compress_archived_logs,
+    disable_quick_edit,
+    migrate_legacy_log_dir,
+)
 
 # 模型缓存到仓库目录 models/ (PaddleX 用 PADDLE_PDX_CACHE_HOME 决定缓存根,
 # 模型落在 <缓存根>/official_models/<模型名>). 缓存随项目走, 不散落在用户主目录.
@@ -154,10 +163,10 @@ def _resolve_config_path(path: str) -> str:
 
 _LOG = logging.getLogger("ocr_service")  # 本服务通用日志器
 
-# 日志轮转默认参数 (可按 config.json 的 log_max_bytes/log_backup_count 覆盖)
-_LOG_DEFAULT_PATH = "logs/ocr_service.log"
+# 日志轮转默认参数：按日午夜轮转，保留最近 7 份明文，更早压进 log/archive/*.xz（永不删除）
+_LOG_DEFAULT_PATH = "log/ocr_service.log"
 _LOG_DEFAULT_MAX_BYTES = 10 * 1024 * 1024
-_LOG_DEFAULT_BACKUP = 3
+_LOG_DEFAULT_BACKUP = DEFAULT_BACKUP_COUNT
 
 
 def _setup_logging(
@@ -166,22 +175,38 @@ def _setup_logging(
     max_bytes: int = _LOG_DEFAULT_MAX_BYTES,
     backup_count: int = _LOG_DEFAULT_BACKUP,
 ) -> None:
-    """配置根日志器: 日志写到 log_file(默认 logs/ocr_service.log, 按大小轮转);
-    若存在真实控制台(非无窗口后台)再加一个控制台输出, 便于调试."""
-    path = log_file or _resolve_config_path(_LOG_DEFAULT_PATH)
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    """配置根日志器: 按日（午夜）轮转至 log_file（默认 log/ocr_service.log），超期压成 .xz 归档。"""
+    del max_bytes
+    target = Path(log_file or _resolve_config_path(_LOG_DEFAULT_PATH))
+    log_dir = target.parent
+    log_dir.mkdir(parents=True, exist_ok=True)
+    keep = max(int(backup_count), 1)
+    try:
+        if log_dir.name == "log":
+            migrate_legacy_log_dir(log_dir.parent / "logs", log_dir, keep_days=keep)
+        archive_excess_rotations(log_dir, keep=keep)
+        archive_legacy_log_files(log_dir, keep_days=keep)
+        compress_archived_logs(log_dir)
+    except Exception:  # noqa: BLE001
+        pass
+
     root = logging.getLogger()
     root.setLevel(getattr(logging, str(level).upper(), logging.INFO))
-    # 清掉可能已有的 handler, 避免重复
     for h in list(root.handlers):
         root.removeHandler(h)
 
     fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-    fh = RotatingFileHandler(path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8")
+    fh = ArchivingTimedRotatingFileHandler(
+        archive_dir=log_dir / "archive",
+        filename=str(target),
+        when="midnight",
+        interval=1,
+        backupCount=keep,
+        encoding="utf-8",
+    )
     fh.setFormatter(fmt)
     root.addHandler(fh)
 
-    # 真实控制台时额外输出一份, 方便看日志
     if getattr(sys.stderr, "name", "") != "<stderr>":
         sh = logging.StreamHandler(sys.stderr)
         sh.setFormatter(fmt)
@@ -778,7 +803,8 @@ def serve_http(argv: list[str] | None = None) -> int:
     # CLI 侧同样校验(0/负数/NaN 会让 uvicorn 行为不可预期), 非法退回默认
     timeout_keep_alive = _resolve_timeout_keep_alive(args.timeout_keep_alive)
 
-    # 配置日志 (文件轮转 + 有真实控制台时输出), 级别来自 config.json log_level
+    # 配置日志 (按日午夜轮转 7 天明文 + .xz 归档), 级别来自 config.json log_level
+    disable_quick_edit()
     _setup_logging(level=cfg.get("log_level", "info"))
     _LOG.info(
         "启动 HTTP 服务: host=%s port=%s engine=%s device=%s idle_unload=%ss det_limit=%s "
@@ -844,6 +870,7 @@ def _add_common_http_args(parser: argparse.ArgumentParser) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    disable_quick_edit()
     if argv is None:
         argv = sys.argv[1:]
     # 持久服务模式 (stdin 桥, 供 demo 与 HTTP 推理子进程)

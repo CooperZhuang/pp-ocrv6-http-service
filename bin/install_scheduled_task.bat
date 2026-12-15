@@ -45,7 +45,7 @@ echo  PP-OCRv6 HTTP watchdog task registered (no admin needed):
 echo  - Task : PP-OCRv6\PP-OCRv6_HTTP
 echo  - Runs : bin\run_watchdog.vbs at logon, then every 5 minutes
 echo  - Check: http://127.0.0.1:18010/health
-echo  - Logs : logs\watchdog.log (watchdog) + logs\ocr_service.log (service)
+echo  - Logs : log\watchdog.log (watchdog) + log\ocr_service.log (service)
 echo.
 echo  To uninstall later: run this script with --remove
 echo ============================================================

@@ -28,7 +28,7 @@
 ├── pyproject.toml            # 项目元数据 + pytest/mypy/coverage/ruff 配置
 ├── API.md                    # HTTP 服务调用方接口文档
 ├── models/                   # 模型缓存 (PaddleX, 首次运行自动下载; 已 gitignore)
-├── logs/                     # 运行日志 (ocr_service.log, 轮转; 已 gitignore)
+├── log/                      # 运行日志 (ocr_service.log/watchdog.log，7 天明文 + archive/*.xz；已 gitignore)
 ├── bin/
 │   ├── deploy_env.bat        # ① 一键部署环境 (uv + CPython 3.11 + 依赖 + 自检)
 │   ├── selftest_ocr.bat      # ② 一键自检 (环境/模型/真实识别/HTTP 端到端)
@@ -250,8 +250,8 @@ bin\stop_service.bat / bin\start_http.bat # 手动停止/启动
 进程崩溃、被手动关闭、开机后没登录时，最多 5 分钟内自愈；反过来说，最长 5 分钟的空窗需要调用方
 （例如发票程序）自己做批次前探活兜底。
 
-日志：`logs\ocr_service.log`（按大小轮转），记录启动、推理子进程启停、每次识别结果与错误；
-`logs\watchdog.log` 记录每次看护动作（已在运行 / 拉起 / 超时失败），1MB 轮转一份 `.1`；
+日志：`log\ocr_service.log`（按日午夜轮转保留 7 天明文，超期压成 `.xz` 归档进 `log\archive\`），记录启动、推理子进程启停、每次识别结果与错误；
+`log\watchdog.log` 记录每次看护动作（已在运行 / 拉起 / 超时失败），同样按 7 天 `.xz` 归档；
 客户端在 `/ocr` 处理中断开连接时额外记一条 warning（见「keep-alive 连接超时」）。
 
 ## 部署到其他设备
@@ -266,7 +266,7 @@ bin\stop_service.bat / bin\start_http.bat # 手动停止/启动
 | `tests\`（34KB） | 可选 | 自检默认用 `tests\fixtures\sample_invoice.png`；不拷则用 `bin\selftest_ocr.bat <你的图>` |
 | `.venv\` | **不要** | 不可移植：`pyvenv.cfg` 的 `home` 指向本机 uv 托管的 CPython；目标机用 `bin\deploy_env.bat` 重建 |
 | `models\` | **不要**（有网） | 首次识别自动下载 ~146MB；内网/离线才拷 `models\official_models\*_onnx`（可省 176MB） |
-| `logs\` | **不要** | 运行期日志，目标机自动创建 |
+| `log\` | **不要** | 运行期日志，目标机自动创建 |
 | `__pycache__\` `.pytest_cache\` `.mypy_cache\` `.ruff_cache\` `.coverage` | **不要** | 缓存与产物 |
 | `.git\` | 可选 | 目标机若要 `git pull` 更新则带，否则不带 |
 | `.github\` `requirements-dev.txt` | **不要** | CI 配置与开发依赖，运行无关 |
@@ -322,7 +322,7 @@ GitHub Actions CI（`.github/workflows/ci.yml`）：`lint-test`（ruff/format/my
 ## 模型缓存
 
 模型缓存到**仓库目录 `models/`**（`PADDLE_PDX_CACHE_HOME` 指向 `<repo>/models`），
-随项目走、不散落在用户主目录；`models/` 与 `logs/` 已被 `.gitignore` 排除，不会提交。
+随项目走、不散落在用户主目录；`models/` 与 `log/` 已被 `.gitignore` 排除，不会提交。
 首次运行联网下载一次，之后离线复用。缓存里 `*_onnx` 目录才是默认引擎需要的 4 个（det/rec/
 textline_ori/doc_ori，共约 **146MB**）；同名非 `_onnx` 目录（Paddle 格式）和 `UVDoc_onnx`
 只有切 `--engine paddle`、开 `use_doc_unwarping` 时才用，离线拷贝可省掉（清单见「部署到其他设备」）。

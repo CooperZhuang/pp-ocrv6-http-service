@@ -30,9 +30,21 @@ from pathlib import Path
 
 BIN_DIR = Path(__file__).resolve().parent
 ROOT = BIN_DIR.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from runtime_logging import (  # noqa: E402
+    DEFAULT_BACKUP_COUNT,
+    ArchivingTimedRotatingFileHandler,
+    archive_excess_rotations,
+    archive_legacy_log_files,
+    compress_archived_logs,
+    disable_quick_edit,
+    migrate_legacy_log_dir,
+)
+
 DEFAULT_CONFIG = ROOT / "config.json"
-DEFAULT_LOG = ROOT / "logs" / "watchdog.log"
-LOG_MAX_BYTES = 1024 * 1024
+DEFAULT_LOG = ROOT / "log" / "watchdog.log"
 START_TIMEOUT_S = 90
 
 logger = logging.getLogger("pp_ocrv6.ensure_running")
@@ -119,18 +131,26 @@ def ensure(
 
 
 def setup_logging(log_path: Path, *, level: int = logging.INFO) -> None:
-    """线程安全的单文件日志，超过 1MB 轮转一份 .1（保留最近两份）。"""
+    """按日（午夜）轮转并保留最近 7 天明文，超期自动压成 .xz 归档（绝不删除）。"""
     log_path = Path(log_path)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    if log_path.is_file() and log_path.stat().st_size > LOG_MAX_BYTES:
-        backup = log_path.with_suffix(log_path.suffix + ".1")
-        try:
-            if backup.exists():
-                backup.unlink()
-            log_path.rename(backup)
-        except OSError:
-            pass
-    handler = logging.FileHandler(log_path, encoding="utf-8")
+    log_dir = log_path.parent
+    log_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        if log_dir.name == "log":
+            migrate_legacy_log_dir(log_dir.parent / "logs", log_dir, keep_days=DEFAULT_BACKUP_COUNT)
+        archive_excess_rotations(log_dir, keep=DEFAULT_BACKUP_COUNT)
+        archive_legacy_log_files(log_dir, keep_days=DEFAULT_BACKUP_COUNT)
+        compress_archived_logs(log_dir)
+    except Exception:
+        pass
+    handler = ArchivingTimedRotatingFileHandler(
+        archive_dir=log_dir / "archive",
+        filename=str(log_path),
+        when="midnight",
+        interval=1,
+        backupCount=DEFAULT_BACKUP_COUNT,
+        encoding="utf-8",
+    )
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     root = logging.getLogger()
     root.setLevel(level)
@@ -156,6 +176,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    disable_quick_edit()
     args = _parser().parse_args(argv)
     if not args.quiet:
         setup_logging(Path(args.log))

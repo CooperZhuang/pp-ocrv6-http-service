@@ -17,6 +17,7 @@ htmlcov/
 .ruff_cache/
 
 # Runtime artifacts
+log/
 logs/
 *.log
 

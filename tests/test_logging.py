@@ -48,3 +48,37 @@ def test_setup_logging_respects_level(tmp_path):
 
     assert "should-not-appear" not in content
     assert "should-appear" in content
+
+
+def test_setup_logging_migrates_legacy_logs_and_archives_xz(tmp_path):
+    legacy = tmp_path / "logs"
+    legacy.mkdir()
+    old_file = legacy / "ocr_service.log.2020-01-01"
+    old_file.write_text("legacy-old-line\n", encoding="utf-8")
+    new_dir = tmp_path / "log"
+    saved = list(logging.getLogger().handlers)
+    try:
+        ocr_service._setup_logging(level="info", log_file=str(new_dir / "ocr_service.log"))
+    finally:
+        root = logging.getLogger()
+        for h in list(root.handlers):
+            root.removeHandler(h)
+            try:
+                h.close()
+            except Exception:
+                pass
+        for h in saved:
+            root.addHandler(h)
+
+    from runtime_logging import read_archived_log
+
+    assert not old_file.exists()
+    packed = new_dir / "archive" / "ocr_service.log.2020-01-01.xz"
+    assert packed.is_file()
+    assert read_archived_log(packed) == "legacy-old-line\n"
+
+
+def test_disable_quick_edit_does_not_crash():
+    from runtime_logging import disable_quick_edit
+
+    assert isinstance(disable_quick_edit(), bool)
