@@ -16,7 +16,7 @@
 ## 常用命令
 
 ```bash
-uv sync --extra dev
-uv run pytest -q
-uv run pytest -m integration -q   # 需要真实模型文件的集成冒烟
+uv sync --extra dev                             # macOS 勿全量求解 gpu extra（含 paddlepaddle-gpu==3.3.1）
+.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -m integration -q    # 需要真实模型文件的集成冒烟
 ```
