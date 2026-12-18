@@ -504,7 +504,7 @@ wheels = [
 
 [[package]]
 name = "pp-ocrv6-service"
-version = "2.0.1"
+version = "2.0.2"
 source = { virtual = "." }
 
 [package.optional-dependencies]

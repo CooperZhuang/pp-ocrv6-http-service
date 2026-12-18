@@ -9,7 +9,7 @@ version_source = "pyproject.toml"
 target_python = "3.11"
 
 [payload]
-include_dirs = ["bin"]
+include_dirs = ["bin", "samples"]
 include_files = [
     "ocr_service.py",
     "runtime_logging.py",
@@ -58,7 +58,9 @@ clean_same_version_stamps = true
 profile = "batch"
 lifecycle = "managed_service"
 stop_script = "bin/stop_service.bat"
-start_script = "bin/ensure_running.bat"
+# Stage 4 启动脚本：先 ensure_running 等 /health，再用 samples/post_upgrade_invoice.png
+# 调一次 POST /ocr 做真实识别验证，通过后才退出 0 并恢复看护。
+start_script = "bin/start_and_verify.py"
 start_detached = false
 start_minimize = false
 bundle_launcher = true

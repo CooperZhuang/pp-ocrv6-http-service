@@ -25,9 +25,11 @@ uv sync --extra dev
 
 ```bash
 uv run --python 3.11 --group release mubea-release check
-uv run --python 3.11 --group release mubea-release build --note .run/upgrade-note-v2.0.1.txt
+uv run --python 3.11 --group release mubea-release build --note .run/upgrade-note-v2.0.2.txt
 ```
 
 `.python-version` 固定 `3.11`（PaddleOCR/ONNX Runtime 重型依赖白名单例外）；`release.toml`
-声明 managed_service 生命周期（`bin/stop_service.bat` 停、`bin/ensure_running.bat` 起、
-看护任务 `PP-OCRv6_HTTP`），`config.json` 不入包不覆盖现场配置。
+声明 managed_service 生命周期（`bin/stop_service.bat` 停、Stage 4 的 `start_script`
+`bin/start_and_verify.py` 起、看护任务 `PP-OCRv6_HTTP`），`config.json` 不入包不覆盖现场配置。
+Stage 4 在 `ensure_running` 等 `/health` 就绪后，用随包 `samples/post_upgrade_invoice.png` 调一次
+`POST /ocr` 做真实识别验证（文本需含「发票」），结果写 `log/post_upgrade_smoke.json` 并进回传。

@@ -29,6 +29,8 @@
 ├── API.md                    # HTTP 服务调用方接口文档
 ├── models/                   # 模型缓存 (PaddleX, 首次运行自动下载; 已 gitignore)
 ├── log/                      # 运行日志 (ocr_service.log/watchdog.log，7 天明文 + archive/*.xz；已 gitignore)
+├── samples/
+│   └── post_upgrade_invoice.png  # 升级后真实 OCR 冒烟用合成电子发票样本
 ├── bin/
 │   ├── deploy_env.bat        # ① 一键部署环境 (uv + CPython 3.11 + 依赖 + 自检)
 │   ├── selftest_ocr.bat      # ② 一键自检 (环境/模型/真实识别/HTTP 端到端)
@@ -37,6 +39,7 @@
 │   ├── stop_service.bat      # 按端口停止服务进程
 │   ├── run_hidden.vbs        # 隐藏(无窗口)启动器
 │   ├── ensure_running.bat/.py      # 幂等启动/看护 (健康就不动, 挂了拉起来)
+│   ├── start_and_verify.py   # Stage 4：ensure_running + 用发票样本调 /ocr 验证
 │   ├── run_watchdog.vbs      # 看护入口(无窗口跑 ensure_running)
 │   ├── install_scheduled_task.bat  # 薄封装: 只负责调下面的 .ps1
 │   └── install_scheduled_task.ps1  # 注册/卸载"登录自启 + 每 5 分钟看护"任务
@@ -293,14 +296,18 @@ bin\install_scheduled_task.bat
 
 ```bash
 uv run --python 3.11 --group release mubea-release check
-uv run --python 3.11 --group release mubea-release build --note .run/upgrade-note-v2.0.1.txt
-uv run --python 3.11 --group release mubea-release verify --pkg-dir dist/PP-OCRv6_pkg_v2.0.1_<stamp> --config release.toml
+uv run --python 3.11 --group release mubea-release build --note .run/upgrade-note-v2.0.2.txt
+uv run --python 3.11 --group release mubea-release verify --pkg-dir dist/PP-OCRv6_pkg_v2.0.2_<stamp> --config release.toml
 ```
 
-产物是 `dist/PP-OCRv6_pkg_v2.0.1_<stamp>/`：现场解压后双击 `1-一键升级.bat`，脚本按
+产物是 `dist/PP-OCRv6_pkg_v2.0.2_<stamp>/`：现场解压后双击 `1-一键升级.bat`，脚本按
 「停服务/禁看护 → 备份+覆盖+自检 → 收集回传包 → 启动并恢复看护」四阶段执行。
-`release.toml` 用 `managed_service`：`bin\stop_service.bat` 停服务，`bin\ensure_running.bat`
-拉起并等 `/health` 就绪，看护任务 `PP-OCRv6_HTTP` 由脚本临时禁用后启用。
+`release.toml` 用 `managed_service`：`bin\stop_service.bat` 停服务；Stage 4 的 `start_script`
+是 `bin\start_and_verify.py`，内部先调 `ensure_running` 拉起并等 `/health` 就绪，再用随包
+`samples\post_upgrade_invoice.png` 调 `POST /ocr` 做真实识别验证——HTTP 200、`results[0].ok`
+为 true 且识别文本含「发票」才退出 0。结果打印进 `stage4-start.log.txt` / transcript，并写
+`log\post_upgrade_smoke.json`；冒烟失败则 Stage 4 非 0、升级标 FAILED。看护任务
+`PP-OCRv6_HTTP` 由脚本临时禁用，Stage 4 验证通过后启用。
 
 `config.json` 不入包（`config_policy = "never"`），沿用现场配置；依赖未变更时不重跑
 `bin\deploy_env.bat`。空目录首次部署仍按上一节：先准备 `config.json`、跑 `deploy_env.bat`、

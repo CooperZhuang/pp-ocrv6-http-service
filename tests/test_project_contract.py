@@ -49,9 +49,10 @@ def test_release_contract_invariants() -> None:
     assert cfg.bytecode.enabled is False
     assert cfg.deploy.lifecycle == "managed_service"
     assert cfg.deploy.stop_script == "bin/stop_service.bat"
-    assert cfg.deploy.start_script == "bin/ensure_running.bat"
+    assert cfg.deploy.start_script == "bin/start_and_verify.py"
     assert cfg.deploy.watchdog_task_pattern == "PP-OCRv6_HTTP"
     assert cfg.verify_install.enabled is True
+    assert (ROOT / "samples" / "post_upgrade_invoice.png").is_file()
 
 
 def test_standard_package_layout(built) -> None:
@@ -84,6 +85,7 @@ def test_payload_whitelist_has_standard_runtime(built) -> None:
         for required in (
             "ocr_service.py",
             "runtime_logging.py",
+            "bin/start_and_verify.py",
             "bin/ensure_running.py",
             "bin/ensure_running.bat",
             "bin/stop_service.bat",
@@ -96,6 +98,7 @@ def test_payload_whitelist_has_standard_runtime(built) -> None:
             "verify_install_config.json",
             "launch_app.py",
             "launch_config.json",
+            "samples/post_upgrade_invoice.png",
         ):
             assert required in rels, required
         assert "MANIFEST.sha256" in rels
@@ -103,3 +106,8 @@ def test_payload_whitelist_has_standard_runtime(built) -> None:
         for prefix in ("tests/", "dist/", "models/", ".venv/", "log/", "logs/", ".git/", ".run/"):
             assert not any(rel.startswith(prefix) for rel in rels), prefix
         assert not any("__pycache__" in rel for rel in rels)
+        with zipfile.ZipFile(zip_path) as archive:
+            assert (
+                archive.read(f"{cfg.project.name}/samples/post_upgrade_invoice.png")
+                == (ROOT / "tests" / "fixtures" / "sample_invoice.png").read_bytes()
+            )
