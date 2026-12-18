@@ -103,7 +103,7 @@ uvicorn 默认 `timeout_keep_alive=5s`：空闲超过 5s 的连接由服务端�
 
 - 服务端默认 `timeout_keep_alive=120`（`config.json` / `--timeout-keep-alive` 可改，
   必须为正数，非法值自动退回 120），远大于调用方的空闲间隔。
-- `GET /health` 增加运行计数（见下），配合 `logs\ocr_service.log` 的 warning，
+- `GET /health` 增加运行计数（见下），配合 `log\ocr_service.log` 的 warning，
   下次能区分「请求没到服务端」和「到了但连接被重置」。
 - 客户端断开/请求异常会在日志里留一条 warning，例如：
   `客户端在 /ocr 请求中断开连接(请求体可能未收全): ClientDisconnect: ...`。

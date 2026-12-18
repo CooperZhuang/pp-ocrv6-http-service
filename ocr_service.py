@@ -844,7 +844,7 @@ def serve_http(argv: list[str] | None = None) -> int:
 
     # 启动时卸载(首请求)前的空闲不计入监听场景; 仅关闭时清理子进程
     try:
-        # log_config=None: 让 uvicorn 的访问/错误日志走根日志器(即 logs/ocr_service.log)
+        # log_config=None: 让 uvicorn 的访问/错误日志走根日志器(即 log/ocr_service.log)
         # timeout_keep_alive: 不传则 uvicorn 用默认 5s, 空闲复用连接会被服务端关闭(10054 RST)
         uvicorn.run(
             app,

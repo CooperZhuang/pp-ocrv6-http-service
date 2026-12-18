@@ -96,7 +96,7 @@ uvicorn 自己的默认值是 **5s**：一条 keep-alive 连接空闲超过 5s�
 配套的可观测性（详见 [`API.md`](API.md)「就绪探测」）：`GET /health` 返回
 `requests_total` / `requests_failed` / `last_request_ts`；客户端断开或处理异常会
 同时记一条 warning（带异常类型）。下次再遇到 10054 时，能先分清「请求根本没到服务端」
-还是「到了但连接被重置」。`logs\ocr_service.log` 里 uvicorn 访问行照常记录每个完成
+还是「到了但连接被重置」。`log\ocr_service.log` 里 uvicorn 访问行照常记录每个完成
 的请求；请求体传输中被重置时没有响应可记，由那条 warning 补上（`log_level` 需为
 `info`；请求进入/单文件大小的细粒度日志需设为 `debug`）。
 

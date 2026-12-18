@@ -11,7 +11,7 @@
 - 只用标准库（这个脚本要在服务 .venv 之外也能跑）；
 - 探测优先看 /health 的 ok 字段，而不是只看端口是否打开；
 - 已在运行时不重复启动（避免端口冲突把好服务顶掉）；
-- 每次动作都写一行日志到 logs/watchdog.log，轮转大小 1MB。
+- 每次动作都写一行日志到 log/watchdog.log，按日午夜轮转保留 7 天明文，更早压进 log/archive/*.xz。
 """
 
 from __future__ import annotations
