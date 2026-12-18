@@ -86,8 +86,7 @@ def test_process_raises_when_child_fails(worker):
 
 def test_spawn_passes_det_limit_when_set():
     """设了 det_limit_side_len -> 推理子进程命令行带上该参数(票据小字识别用)."""
-    w = _WorkerEngine(engine="onnxruntime", device="cpu", idle_unload_s=10,
-                      det_limit_side_len=1600)
+    w = _WorkerEngine(engine="onnxruntime", device="cpu", idle_unload_s=10, det_limit_side_len=1600)
     proc = FakeProc(stdout_lines=[READY, OK])
     with patch.object(ocr_service.subprocess, "Popen", return_value=proc) as m:
         w.process("x.png")

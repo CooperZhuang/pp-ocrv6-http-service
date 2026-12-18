@@ -1,5 +1,6 @@
 """_setup_logging 的行为测试."""
 
+import contextlib
 import logging
 
 import ocr_service
@@ -63,10 +64,8 @@ def test_setup_logging_migrates_legacy_logs_and_archives_xz(tmp_path):
         root = logging.getLogger()
         for h in list(root.handlers):
             root.removeHandler(h)
-            try:
+            with contextlib.suppress(Exception):
                 h.close()
-            except Exception:
-                pass
         for h in saved:
             root.addHandler(h)
 

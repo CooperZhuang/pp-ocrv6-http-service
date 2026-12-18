@@ -48,7 +48,8 @@ def test_serve_http_passes_det_limit_to_worker(monkeypatch):
         monkeypatch.setattr(ocr_service, "_WorkerEngine", _FakeWorker)
         monkeypatch.setattr("uvicorn.run", lambda app, **kw: None)  # noqa: ARG005
         rc = ocr_service.serve_http(
-            ["--port", "18099", "--idle-unload", "0", "--det-limit-side-len", "1600"])
+            ["--port", "18099", "--idle-unload", "0", "--det-limit-side-len", "1600"]
+        )
         assert rc == 0
         assert cap["det_limit_side_len"] == 1600
         assert cap["engine"] == "onnxruntime"

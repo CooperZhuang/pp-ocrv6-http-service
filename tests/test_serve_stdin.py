@@ -71,7 +71,6 @@ def test_serve_omits_det_limit_when_not_given(monkeypatch):
         def process(self, path):  # noqa: ARG002
             return []
 
-    monkeypatch.setattr(ocr_service, "ocr",
-                        lambda **kw: (seen.update(kw), _FakeEngine())[1])
+    monkeypatch.setattr(ocr_service, "ocr", lambda **kw: (seen.update(kw), _FakeEngine())[1])
     _run_serve('{"shutdown": true}\n')
     assert "text_det_limit_side_len" not in seen

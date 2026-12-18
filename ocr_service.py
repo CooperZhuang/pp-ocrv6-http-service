@@ -400,8 +400,12 @@ class _WorkerEngine:
             _LOG.error("推理子进程启动失败 (engine=%s device=%s)", self.engine, self.device)
             self._kill()
             raise RuntimeError("推理子进程启动失败")
-        _LOG.info("推理子进程已启动 (engine=%s device=%s det_limit=%s)",
-                  self.engine, self.device, self.det_limit_side_len or "默认960")
+        _LOG.info(
+            "推理子进程已启动 (engine=%s device=%s det_limit=%s)",
+            self.engine,
+            self.device,
+            self.det_limit_side_len or "默认960",
+        )
 
     def _kill(self) -> None:
         """终止当前子进程(若有). 调用方需持有 self._lock."""
@@ -501,9 +505,11 @@ def serve(argv: list[str] | None = None) -> int:
                 with contextlib.suppress(StopIteration, ValueError):
                     det_limit = int(next(it))
     try:
-        engine_obj = ocr(device=device, engine=engine,
-                         **({"text_det_limit_side_len": det_limit}
-                            if det_limit is not None else {}))
+        engine_obj = ocr(
+            device=device,
+            engine=engine,
+            **({"text_det_limit_side_len": det_limit} if det_limit is not None else {}),
+        )
     except Exception as e:  # noqa: BLE001
         print(f"[serve] 引擎初始化失败: {e}", file=sys.stderr)
         return 1
@@ -780,9 +786,11 @@ def serve_http(argv: list[str] | None = None) -> int:
         "--det-limit-side-len",
         type=int,
         default=None,
-        help=("文本检测输入长边上限(默认 960, 即 PaddleOCR 默认). 票据小字/手写认不全时可调大"
-              "(如 1280/1600): 检出更稳, 但 CPU 单页耗时随像素数上升. 也可写进 config.json "
-              "的 det_limit_side_len"),
+        help=(
+            "文本检测输入长边上限(默认 960, 即 PaddleOCR 默认). 票据小字/手写认不全时可调大"
+            "(如 1280/1600): 检出更稳, 但 CPU 单页耗时随像素数上升. 也可写进 config.json "
+            "的 det_limit_side_len"
+        ),
     )
     parser.add_argument(
         "--timeout-keep-alive",
@@ -821,9 +829,12 @@ def serve_http(argv: list[str] | None = None) -> int:
     # 惰性导入(仅 uvicorn): 保证 `import ocr_service` 无需 fastapi
     import uvicorn
 
-    worker = _WorkerEngine(engine=args.engine, device=args.device,
-                           idle_unload_s=args.idle_unload,
-                           det_limit_side_len=args.det_limit_side_len)
+    worker = _WorkerEngine(
+        engine=args.engine,
+        device=args.device,
+        idle_unload_s=args.idle_unload,
+        det_limit_side_len=args.det_limit_side_len,
+    )
 
     stop_event = threading.Event()
     if args.idle_unload > 0:
@@ -909,8 +920,11 @@ def main(argv: list[str] | None = None) -> int:
         enable_mkldnn=args.enable_mkldnn,
         use_doc_orientation_classify=not args.no_doc_orientation,
         use_textline_orientation=not args.no_textline_orientation,
-        **({"text_det_limit_side_len": args.det_limit_side_len}
-           if args.det_limit_side_len is not None else {}),
+        **(
+            {"text_det_limit_side_len": args.det_limit_side_len}
+            if args.det_limit_side_len is not None
+            else {}
+        ),
     )
 
     total_lines = 0

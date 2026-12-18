@@ -20,8 +20,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 try:
-    from mubea_runtime.console import disable_quick_edit  # type: ignore[import-not-found]
-    from mubea_runtime.log_archive import (  # type: ignore[import-not-found]
+    from mubea_runtime.console import disable_quick_edit
+    from mubea_runtime.log_archive import (
         ARCHIVE_SUFFIX,
         DEFAULT_BACKUP_COUNT,
         ArchivingTimedRotatingFileHandler,
@@ -158,9 +158,8 @@ except ImportError:
                 continue
             if _ROTATED_RE.match(p.name):
                 continue
-            if p.name.endswith(".log") or ".log." in p.name:
-                if _file_day(p) < cutoff:
-                    out.append(p if dry_run else compress_to_archive(p, arch_root))
+            if (p.name.endswith(".log") or ".log." in p.name) and _file_day(p) < cutoff:
+                out.append(p if dry_run else compress_to_archive(p, arch_root))
         return out
 
     def compress_archived_logs(log_dir: str | Path = "log") -> list[Path]:
@@ -169,7 +168,11 @@ except ImportError:
             return []
         out: list[Path] = []
         for p in sorted(arch_root.rglob("*")):
-            if p.is_file() and not p.name.endswith((ARCHIVE_SUFFIX, ".gz")) and _TMP_INFIX not in p.name:
+            if (
+                p.is_file()
+                and not p.name.endswith((ARCHIVE_SUFFIX, ".gz"))
+                and _TMP_INFIX not in p.name
+            ):
                 out.append(compress_to_archive(p, p.parent))
         return out
 
@@ -215,7 +218,9 @@ except ImportError:
                 return handle.read()
         return p.read_text(encoding="utf-8", errors="replace")
 
-    class ArchivingTimedRotatingFileHandler(logging.handlers.TimedRotatingFileHandler):
+    class ArchivingTimedRotatingFileHandler(  # type: ignore[no-redef]
+        logging.handlers.TimedRotatingFileHandler
+    ):
         def __init__(self, archive_dir: str | Path, *args, **kwargs):
             super().__init__(*args, **kwargs)
             self.archive_dir = Path(archive_dir)
