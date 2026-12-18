@@ -1,0 +1,85 @@
+# PP-OCRv6 标准发包配置（mubea-release v0.1.8）
+# Python 固定 3.11：PaddleOCR 3.7 / ONNX Runtime 只在 CPython 3.11 实测评测通过，
+# 属于 STANDARDS.md §1 的重型 AI 依赖白名单例外（见 README.md「验证状态」）。
+
+[project]
+name = "PP-OCRv6"
+deploy_root = 'D:\Project\PP-OCRv6'
+version_source = "pyproject.toml"
+target_python = "3.11"
+
+[payload]
+include_dirs = ["bin"]
+include_files = [
+    "ocr_service.py",
+    "runtime_logging.py",
+    "requirements.txt",
+    "pyproject.toml",
+    "README.md",
+    "API.md",
+]
+# config.json 是现场配置，本版不动配置项，绝不进包覆盖（现场按 config_policy=never 保留）
+full_only_files = []
+config_files = []
+config_policy = "never"
+forbidden_top_dirs = [
+    ".venv",
+    "venv",
+    ".data",
+    "log",
+    "logs",
+    "dist",
+    "build",
+    "tests",
+    "docs",
+    ".git",
+    "local_test_env",
+    "models",
+    "__pycache__",
+]
+
+# PP-OCRv6 是根目录单文件结构（无 app/ 包），沿用历史 .py 源码交付；
+# 若强行编 .pyc 需要重构目录，发包不改运行架构。
+[bytecode]
+enabled = false
+packages = []
+emit_build_info = true
+cleanup_stale_source = false
+
+[signing]
+enabled = false
+
+[packaging]
+modes = ["full", "replace"]
+wheelhouse = false
+clean_same_version_stamps = true
+
+[deploy]
+profile = "batch"
+lifecycle = "managed_service"
+stop_script = "bin/stop_service.bat"
+start_script = "bin/ensure_running.bat"
+start_detached = false
+start_minimize = false
+bundle_launcher = true
+watchdog_task_pattern = "PP-OCRv6_HTTP"
+deps_script = ""
+preserve_dirs = [".venv", "log", "logs", "models"]
+
+[verify_install]
+enabled = true
+script_dest = "verify_install.py"
+required_modules = ["fastapi", "uvicorn", "onnxruntime"]
+app_modules = ["ocr_service", "runtime_logging"]
+required_dirs = ["log"]
+check_config = false
+
+[return_bundle]
+enabled = true
+log_globs = ["log/*", "logs/*"]
+data_globs = []
+config_globs = ["config.json"]
+exclude_globs = ["*.tmp", "__pycache__/*"]
+max_file_mb = 50
+inventory = true
+zip_output = true

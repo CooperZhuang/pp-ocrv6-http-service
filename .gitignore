@@ -20,6 +20,7 @@ htmlcov/
 log/
 logs/
 *.log
+.run/
 
 # IDE / OS
 .idea/

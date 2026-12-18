@@ -16,7 +16,18 @@
 ## 常用命令
 
 ```bash
-uv sync --extra dev                             # macOS 勿全量求解 gpu extra（含 paddlepaddle-gpu==3.3.1）
+uv sync --extra dev
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest -m integration -q    # 需要真实模型文件的集成冒烟
 ```
+
+## 标准发包（mubea-release v0.1.8）
+
+```bash
+uv run --python 3.11 --group release mubea-release check
+uv run --python 3.11 --group release mubea-release build --note .run/upgrade-note-v2.0.1.txt
+```
+
+`.python-version` 固定 `3.11`（PaddleOCR/ONNX Runtime 重型依赖白名单例外）；`release.toml`
+声明 managed_service 生命周期（`bin/stop_service.bat` 停、`bin/ensure_running.bat` 起、
+看护任务 `PP-OCRv6_HTTP`），`config.json` 不入包不覆盖现场配置。

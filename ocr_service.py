@@ -662,7 +662,7 @@ def build_app(
     worker: Any,
     title: str = "PP-OCRv6 OCR Service",
     description: str = "PP-OCRv6 本机 HTTP 公共服务. 上传图片/PDF 识别, 完整接口说明见仓库 API.md.",
-    version: str = "2.0.0",
+    version: str = "2.0.1",
 ) -> Any:
     """构建 FastAPI 应用(供 serve_http 与自动化测试复用).
 

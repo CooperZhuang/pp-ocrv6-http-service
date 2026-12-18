@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pp-ocrv6-service"
-version = "2.0.0"
+version = "2.0.1"
 description = "PP-OCRv6 本机 HTTP OCR 公共服务 (ONNX Runtime, 子进程隔离, 免 GPU)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,7 +13,17 @@ keywords = ["ocr", "pdf", "invoice", "onnxruntime", "fastapi"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "httpx", "ruff", "mypy"]
-gpu = ["paddlepaddle-gpu==3.3.1"]
+# GPU 加速依赖走 Paddle 官方源手动安装（命令见 requirements.txt / README），
+# 不放进 extras：paddlepaddle-gpu 不在 PyPI，留在 extras 会让 uv 在 macOS/CI 解析失败。
+
+[dependency-groups]
+release = ["mubea-release"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+mubea-release = { git = "https://github.com/Mubea-x-Ztenith/Mubea_Common.git", subdirectory = "packages/mubea-release", tag = "mubea-release-v0.1.8" }
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]

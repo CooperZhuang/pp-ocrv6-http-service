@@ -287,6 +287,25 @@ bin\install_scheduled_task.bat
 > 网络不好的场景：paddlex 默认从 huggingface 取模型，可改用 `PADDLE_PDX_MODEL_SOURCE=modelscope`
 > （或 `bos`）后再启动。
 
+### 标准发包（mubea-release v0.1.8）
+
+已有的现场部署统一用 `mubea-release` 出升级包（配置见 `release.toml`，版本号来自 `pyproject.toml`）：
+
+```bash
+uv run --python 3.11 --group release mubea-release check
+uv run --python 3.11 --group release mubea-release build --note .run/upgrade-note-v2.0.1.txt
+uv run --python 3.11 --group release mubea-release verify --pkg-dir dist/PP-OCRv6_pkg_v2.0.1_<stamp> --config release.toml
+```
+
+产物是 `dist/PP-OCRv6_pkg_v2.0.1_<stamp>/`：现场解压后双击 `1-一键升级.bat`，脚本按
+「停服务/禁看护 → 备份+覆盖+自检 → 收集回传包 → 启动并恢复看护」四阶段执行。
+`release.toml` 用 `managed_service`：`bin\stop_service.bat` 停服务，`bin\ensure_running.bat`
+拉起并等 `/health` 就绪，看护任务 `PP-OCRv6_HTTP` 由脚本临时禁用后启用。
+
+`config.json` 不入包（`config_policy = "never"`），沿用现场配置；依赖未变更时不重跑
+`bin\deploy_env.bat`。空目录首次部署仍按上一节：先准备 `config.json`、跑 `deploy_env.bat`、
+`selftest_ocr.bat`、`install_scheduled_task.bat`。
+
 ## 验证状态
 
 本轮实测环境：Windows 11 x64 / uv 0.12.1 / CPython 3.11.13 / AMD Ryzen 7 9700X（开发机）。
